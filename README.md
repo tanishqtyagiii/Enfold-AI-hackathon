@@ -1,5 +1,9 @@
 # 🛡️ ScamGraph by Enfold AI — Cyber-Crime Infrastructure Investigator
 
+[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://enfold-ai-hackathon-8jfxyjmeddhc5oa5inlrpm.streamlit.app/)
+
+> **🚀 Live Deployed App:** [https://enfold-ai-hackathon-8jfxyjmeddhc5oa5inlrpm.streamlit.app/](https://enfold-ai-hackathon-8jfxyjmeddhc5oa5inlrpm.streamlit.app/)
+
 Start from a single scam SMS, WhatsApp forward, or payment handle and unravel the entire criminal syndicate behind it. ScamGraph traces high-confidence operator fingerprints (UPI handles, SSL certificates, VoIP phone numbers, and analytics trackers), filters out commodity infrastructure noise (shared hosting IPs, public CDNs, off-the-shelf phishing kits), and generates a bilingual, police-ready enforcement pack.
 
 Everything runs inside an **air-gapped synthetic OSINT sandbox**: all domains use reserved `.example` TLDs, all IPs sit within RFC 5737 documentation blocks, and zero outbound network calls are ever made.
