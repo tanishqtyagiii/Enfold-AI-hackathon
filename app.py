@@ -97,6 +97,16 @@ else:
 
 st.markdown(f"""
 <style>
+    @keyframes pulseGlow {{
+        0% {{ box-shadow: 0 0 0 0 {TEAL}66; }}
+        70% {{ box-shadow: 0 0 0 8px rgba(0, 245, 212, 0); }}
+        100% {{ box-shadow: 0 0 0 0 rgba(0, 245, 212, 0); }}
+    }}
+    @keyframes slideFadeIn {{
+        from {{ opacity: 0; transform: translateY(8px); }}
+        to {{ opacity: 1; transform: translateY(0); }}
+    }}
+
     .stApp {{ background-color: {APP_BG} !important; color: {TEXT_MAIN} !important; }}
     .stApp p, .stApp span, .stApp label, .stApp li,
     .stApp h1, .stApp h2, .stApp h3, .stApp h4,
@@ -119,6 +129,13 @@ st.markdown(f"""
         color: {TEXT_MAIN} !important;
         -webkit-text-fill-color: {TEXT_MAIN} !important;
         border-color: {BORDER_COL} !important;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }}
+    div[data-testid="stSelectbox"] div[data-baseweb="select"] > div:hover,
+    div[data-testid="stTextInput"] div[data-baseweb="input"]:focus-within,
+    div[data-testid="stTextArea"] textarea:focus {{
+        border-color: {TEAL} !important;
+        box-shadow: 0 0 0 2px {TEAL}33 !important;
     }}
     div[data-testid="stSelectbox"] svg {{
         fill: {TEXT_MAIN} !important;
@@ -131,35 +148,70 @@ st.markdown(f"""
     }}
 
     .hero {{ background: {HERO_BG};
-        border: 1px solid {TEAL}44; border-radius: 14px; padding: 1.3rem 1.6rem; margin-bottom: 1rem; }}
+        border: 1px solid {TEAL}44; border-radius: 14px; padding: 1.3rem 1.6rem; margin-bottom: 1rem;
+        animation: slideFadeIn 0.45s ease-out; }}
+    .hero-top {{ display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }}
     .hero h1 {{ font-size: 1.75rem; font-weight: 800; color: {TEAL} !important; margin: 0; letter-spacing: -0.4px; }}
-    .hero p {{ color: {TEXT_MUTED} !important; margin: .3rem 0 .9rem; font-size: .95rem; }}
+    .live-badge {{ display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px;
+        border-radius: 999px; font-size: .78rem; font-weight: 700;
+        background: {PANEL}; border: 1px solid {TEAL}66; color: {TEAL} !important; }}
+    .live-dot {{ width: 8px; height: 8px; border-radius: 50%; background: {TEAL};
+        animation: pulseGlow 2s infinite; }}
+    .hero p {{ color: {TEXT_MUTED} !important; margin: .35rem 0 .9rem; font-size: .95rem; }}
     .hero-stats {{ display: flex; gap: 2.2rem; flex-wrap: wrap; }}
     .hero-stat b {{ display:block; font-size: 1.5rem; color: {TEXT_MAIN} !important; line-height: 1.1; }}
     .hero-stat span {{ font-size: .78rem; color: {TEXT_MUTED} !important; }}
 
     div[data-testid="stMetric"] {{ background: {PANEL} !important; border: 1px solid {BORDER_COL};
-        border-left: 4px solid {TEAL}; padding: 10px 14px; border-radius: 8px; }}
+        border-left: 4px solid {TEAL}; padding: 10px 14px; border-radius: 8px;
+        transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease; }}
+    div[data-testid="stMetric"]:hover {{
+        transform: translateY(-2px);
+        border-color: {TEAL};
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+    }}
     div[data-testid="stMetricLabel"] * {{ color: {TEXT_MUTED} !important; }}
     div[data-testid="stMetricValue"] * {{ font-size: 1.7rem; color: {TEXT_MAIN} !important; }}
 
+    button[data-testid="stBaseButton-primary"] {{
+        transition: transform 0.15s ease, box-shadow 0.15s ease !important;
+    }}
+    button[data-testid="stBaseButton-primary"]:not(:disabled):hover {{
+        transform: translateY(-1px);
+        box-shadow: 0 4px 14px {TEAL}55 !important;
+    }}
     button[data-testid="stBaseButton-primary"]:not(:disabled) p {{ color: #FFFFFF !important; font-weight: 700; }}
+
     .pill {{ display:inline-block; padding: 2px 10px; border-radius: 999px; font-size: .78rem;
-        font-weight: 600; margin: 0 6px 6px 0; border: 1px solid; }}
-    .banner {{ border-radius: 10px; padding: .9rem 1.1rem; border: 1px solid; margin: .6rem 0 1rem; }}
+        font-weight: 600; margin: 0 6px 6px 0; border: 1px solid;
+        transition: transform 0.15s ease; }}
+    .pill:hover {{ transform: scale(1.04); }}
+
+    .trace-bar {{ display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+        margin: 0.6rem 0 0.9rem; animation: slideFadeIn 0.35s ease-out; }}
+    .trace-step {{ padding: 4px 12px; border-radius: 8px; font-size: .8rem; font-weight: 700;
+        background: {PANEL}; border: 1px solid {TEAL}66; color: {TEAL} !important; }}
+    .trace-arrow {{ color: {TEXT_MUTED} !important; font-weight: 700; }}
+
+    .banner {{ border-radius: 10px; padding: .9rem 1.1rem; border: 1px solid; margin: .6rem 0 1rem;
+        animation: slideFadeIn 0.4s ease-out; }}
     .banner b {{ font-size: 1.05rem; }}
     .banner small {{ display:block; opacity: .9; margin-top: .25rem; }}
-    .verdict {{ border: 1px solid; border-radius: 12px; padding: 1.1rem 1.3rem; height: 100%; }}
+
+    .verdict {{ border: 1px solid; border-radius: 12px; padding: 1.1rem 1.3rem; height: 100%;
+        animation: slideFadeIn 0.4s ease-out; }}
     .verdict .lbl {{ font-size: .8rem; color: {TEXT_MUTED} !important; }}
     .verdict .txt {{ font-size: 1.45rem; font-weight: 800; margin: .15rem 0 .5rem; line-height: 1.2; }}
     .verdict .adv {{ color: {TEXT_MAIN} !important; font-size: .92rem; }}
+
     .inj {{ background: {BANNER_RED_BG}; border: 1px solid #ef4444; color: {BANNER_RED_TXT} !important; border-radius: 10px;
-        padding: .8rem 1.1rem; margin: .8rem 0; font-weight: 600; }}
+        padding: .8rem 1.1rem; margin: .8rem 0; font-weight: 600; animation: slideFadeIn 0.35s ease-out; }}
     .kw {{ display:inline-block; background:{KW_BG}; color:{TEXT_MAIN} !important; border-radius:6px;
         padding: 1px 8px; margin: 0 4px 4px 0; font-size: .82rem; }}
     .sev {{ display:inline-block; padding: 2px 12px; border-radius: 6px; color:#fff !important; font-weight: 700; }}
-    button[data-baseweb="tab"] {{ color: {TEXT_MUTED} !important; font-weight: 600; }}
+    button[data-baseweb="tab"] {{ color: {TEXT_MUTED} !important; font-weight: 600; transition: color 0.2s ease; }}
     button[data-baseweb="tab"][aria-selected="true"] {{ color: {TEAL} !important; font-weight: 700; }}
+    
 </style>
 """, unsafe_allow_html=True)
 
