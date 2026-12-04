@@ -4,3 +4,4 @@ pyvis
 fpdf2
 pandas
 scikit-learn
+plotly
