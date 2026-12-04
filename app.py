@@ -231,7 +231,7 @@ st.markdown(f"""
         background-color: {APP_BG} !important;
         color: {TEXT_MAIN} !important;
     }}
-    div[data-testid="stSelectbox"] div[data-baseweb="select"],
+   div[data-testid="stSelectbox"] div[data-baseweb="select"],
     div[data-testid="stSelectbox"] div[data-baseweb="select"] > div,
     div[data-testid="stSelectbox"] div[data-baseweb="select"] > div > div,
     div[data-testid="stSelectbox"] [role="combobox"] {{
@@ -240,7 +240,34 @@ st.markdown(f"""
         -webkit-text-fill-color: {TEXT_MAIN} !important;
         border-color: {BORDER_COL} !important;
     }}
-    
+
+    /* Fix st.expander header & body contrast */
+    details[data-testid="stExpander"],
+    div[data-testid="stExpander"] details {{
+        background-color: {PANEL} !important;
+        border: 1px solid {BORDER_COL} !important;
+        border-radius: 10px !important;
+    }}
+    details[data-testid="stExpander"] summary,
+    div[data-testid="stExpander"] summary,
+    div[data-testid="stExpander"] summary * {{
+        background-color: {PANEL} !important;
+        color: {TEXT_MAIN} !important;
+    }}
+    details[data-testid="stExpander"] summary svg {{
+        fill: {TEXT_MAIN} !important;
+        color: {TEXT_MAIN} !important;
+    }}
+
+    /* Fix st.code blocks (white box on white text) */
+    div[data-testid="stCode"],
+    div[data-testid="stCode"] pre,
+    div[data-testid="stCode"] code,
+    pre, code {{
+        background-color: {KW_BG} !important;
+        color: {TEXT_MAIN} !important;
+        border-color: {BORDER_COL} !important;
+    }}
 </style>
 """, unsafe_allow_html=True)
 
