@@ -112,6 +112,20 @@ st.markdown(f"""
     .stApp h1, .stApp h2, .stApp h3, .stApp h4,
     div[data-testid="stMarkdownContainer"] p,
     div[data-testid="stCaptionContainer"] {{ color: {TEXT_MAIN} !important; }}
+    div[data-testid="stAlert"],
+    div[data-testid="stAlert"] > div {{
+        background-color: {PANEL} !important;
+        color: {TEXT_MAIN} !important;
+        border: 1px solid {TEAL}66 !important;
+        border-left: 4px solid {TEAL} !important;
+        border-radius: 10px !important;
+    }}
+    div[data-testid="stAlert"] p,
+    div[data-testid="stAlert"] span,
+    div[data-testid="stAlert"] strong {{
+        color: {TEXT_MAIN} !important;
+    }}
+    
 
     section[data-testid="stSidebar"] {{
         background-color: {SIDEBAR_BG} !important;
@@ -211,6 +225,21 @@ st.markdown(f"""
     .sev {{ display:inline-block; padding: 2px 12px; border-radius: 6px; color:#fff !important; font-weight: 700; }}
     button[data-baseweb="tab"] {{ color: {TEXT_MUTED} !important; font-weight: 600; transition: color 0.2s ease; }}
     button[data-baseweb="tab"][aria-selected="true"] {{ color: {TEAL} !important; font-weight: 700; }}
+    header[data-testid="stHeader"],
+    div[data-testid="stToolbar"],
+    div[data-testid="stDecoration"] {{
+        background-color: {APP_BG} !important;
+        color: {TEXT_MAIN} !important;
+    }}
+    div[data-testid="stSelectbox"] div[data-baseweb="select"],
+    div[data-testid="stSelectbox"] div[data-baseweb="select"] > div,
+    div[data-testid="stSelectbox"] div[data-baseweb="select"] > div > div,
+    div[data-testid="stSelectbox"] [role="combobox"] {{
+        background-color: {PANEL} !important;
+        color: {TEXT_MAIN} !important;
+        -webkit-text-fill-color: {TEXT_MAIN} !important;
+        border-color: {BORDER_COL} !important;
+    }}
     
 </style>
 """, unsafe_allow_html=True)
@@ -218,10 +247,18 @@ st.markdown(f"""
 
 # ----------------------------------------------------------------- helpers
 def style_fig(fig, height):
-    fig.update_layout(height=height, paper_bgcolor=INK, plot_bgcolor=INK, font=dict(color=TEXT_MAIN),
-                      margin=dict(l=10, r=10, t=40, b=10))
+    fig.update_layout(
+        template="plotly_dark" if is_dark else "plotly_white",
+        height=height,
+        paper_bgcolor=INK,
+        plot_bgcolor=INK,
+        font=dict(color=TEXT_MAIN, size=12),
+        legend=dict(font=dict(color=TEXT_MAIN, size=12)),
+        xaxis=dict(color=TEXT_MAIN, tickfont=dict(color=TEXT_MAIN), title_font=dict(color=TEXT_MAIN), gridcolor=BORDER_COL),
+        yaxis=dict(color=TEXT_MAIN, tickfont=dict(color=TEXT_MAIN), title_font=dict(color=TEXT_MAIN), gridcolor=BORDER_COL),
+        margin=dict(l=10, r=10, t=40, b=10),
+    )
     return fig
-
 
 def pivot_graph_html(pv, height=480):
     net = Network(height=f"{height}px", width="100%", bgcolor=INK, font_color=TEXT_MAIN, cdn_resources="in_line")
@@ -301,8 +338,11 @@ def campaign_map(min_conf, show_weak):
                   f"<br>{'Not attributed to any campaign' if decoy else names[gid]}" for n in members],
             hovertemplate="%{text}<extra></extra>"))
     style_fig(fig, 640)
-    fig.update_layout(xaxis=dict(visible=False), yaxis=dict(visible=False), margin=dict(l=0, r=0, t=0, b=0),
-                      legend=dict(orientation="h", y=-0.02, font=dict(size=11)))
+    fig.update_layout(
+                barmode="stack",
+                yaxis_title="Indicators registered",
+                legend=dict(orientation="h", y=1.15, font=dict(color=TEXT_MAIN, size=12)),
+            )
     return fig
 
 
@@ -360,7 +400,7 @@ tab_tri, tab_piv, tab_map, tab_lab, tab_case, tab_kun = st.tabs([
 
 # ================================================================= TRIAGE
 SAMPLES = {
-    "Choose a sample message": "",
+    "Custom message (type or paste below)": "",
     "e-Challan fine (SMS)": ("Pending traffic challan #DL8C-9921. Pay Rs 2000 immediately to avoid license suspension. "
                              "Pay: https://parivahan-pay-09.example/pay or UPI echallan.desk@okaxis.example. Help: +91-0000011201"),
     "Bank KYC expiry (SMS)": ("Dear Customer, your bank account will be blocked today. Complete PAN KYC now: "
@@ -386,23 +426,25 @@ with tab_tri:
     st.selectbox("Load a sample", list(SAMPLES), key="sms_sample", on_change=load_sample)
     sms = st.text_area("Message text", key="sms_text", height=130,
                        placeholder="Paste an SMS, WhatsApp forward or email body here")
-    run = st.button("Analyse message", type="primary", disabled=not sms.strip())
+    run = st.button("Analyse message", type="primary")
 
     if run:
-        with st.status("Analysing message", expanded=True) as status:
-            st.write("Extracting indicators")
-            found = extract_indicators(sms)
-            time.sleep(0.2)
-            st.write(f"Matching {len(found)} indicator(s) against the threat graph")
-            known = [(f, engine.resolve(f["value"], allow_partial=False)) for f in found]
-            known = [(f, nid) for f, nid in known if nid]
-            seed = min(known, key=lambda k: PRIORITY.get(k[0]["type"], 9))[1] if known else None
-            if seed:
-                st.write(f"Pivoting from {seed} and filtering decoys")
-                st.session_state["active_seed"] = seed
-            status.update(label="Analysis complete", state="complete", expanded=False)
-        st.session_state["triage"] = {"found": found, "seed": seed}
-
+        if not sms.strip():
+            st.warning("Paste or type a message first.")
+        else:
+            with st.status("Analysing message", expanded=True) as status:
+                st.write("Extracting indicators")
+                found = extract_indicators(sms)
+                time.sleep(0.2)
+                st.write(f"Matching {len(found)} indicator(s) against the threat graph")
+                known = [(f, engine.resolve(f["value"], allow_partial=False)) for f in found]
+                known = [(f, nid) for f, nid in known if nid]
+                seed = min(known, key=lambda k: PRIORITY.get(k[0]["type"], 9))[1] if known else None
+                if seed:
+                    st.write(f"Pivoting from {seed} and filtering decoys")
+                    st.session_state["active_seed"] = seed
+                status.update(label="Analysis complete", state="complete", expanded=False)
+            st.session_state["triage"] = {"found": found, "seed": seed}
     tri = st.session_state.get("triage")
     if tri:
         found, seed = tri["found"], tri["seed"]
@@ -580,9 +622,11 @@ with tab_case:
     d4.download_button("🔗 STIX 2.1 bundle", bundle["stix"], f"{case['case_id']}-stix.json", "application/json", use_container_width=True)
 
 # ================================================================= KUNDLI
+# ================================================================= KUNDLI
 with tab_kun:
     st.subheader("Business Kundli: entity and regulator verification")
     presets = {
+        "Custom input (type or paste below)": "",
         "Impersonated SEBI firm (WhatsApp stock tips)": (
             "Join Apex Capital Advisory Pvt Ltd WhatsApp VIP club! "
             "SEBI-registered institutional block trading desk with 300% guaranteed IPO allotment."),
@@ -594,46 +638,62 @@ with tab_kun:
         "Legitimate firm quoted by CIN": "Suraksha Paytech Solutions Pvt Ltd, CIN U72900KA2021PTC600007",
     }
     chosen = st.selectbox("Scenario", list(presets))
-    msg = st.text_area("Business name, suspicious message or webpage snippet", value=presets[chosen],
-                       height=110, key=f"kundli_{chosen}")
-    rep = check_business_kundli(msg, engine.businesses)
-    risk = rep["risk"]
-    rc, bg = {"high": ("#ef4444", BANNER_RED_BG), "medium": ("#f59e0b", BANNER_AMB_BG), "low": ("#22c55e", BANNER_GRN_BG)}[risk]
-    advice = {"high": "Do not transfer money or share credentials. Verify only through the regulator's own website.",
-              "medium": "Ask for the CIN and confirm independently before engaging.",
-              "low": "Registry records match. Still confirm the sender through the official domain."}[risk]
+    msg = st.text_area(
+        "Business name, suspicious message or webpage snippet",
+        value=presets[chosen],
+        height=110,
+        key=f"kundli_{chosen}",
+        placeholder="Enter a company name, CIN/GSTIN, domain, or suspicious message",
+    )
+    run_kundli = st.button("Analyse business", type="primary")
 
-    g1, g2 = st.columns([1, 1.2])
-    with g1:
-        st.plotly_chart(gauge_fig(rep["trust_score"], risk), use_container_width=True)
-    with g2:
-        st.markdown(f"""<div class="verdict" style="border-color:{rc};background:{bg}">
-            <div class="lbl">Verdict</div><div class="txt" style="color:{rc}">{html.escape(rep['verdict'])}</div>
-            <div class="adv">{advice}</div></div>""", unsafe_allow_html=True)
+    if run_kundli:
+        if not msg.strip():
+            st.warning("Enter a business name, CIN/GSTIN, domain, or suspicious snippet first.")
+        else:
+            st.session_state["kundli_evaluated_msg"] = msg
 
-    if rep["injection_findings"]:
-        n = len(rep["injection_findings"])
-        st.markdown(f'<div class="inj">🛡️ Prompt injection detected and neutralised: {n} hidden payload(s) removed '
-                    f'before scoring. The verdict above comes from registry data only.</div>', unsafe_allow_html=True)
-        with st.expander("What was removed", expanded=True):
-            for f in rep["injection_findings"]:
-                st.markdown(f"**{f['kind']}**")
-                st.code(f["payload"], language="text", wrap_lines=True)
-            st.caption("Text the analysis actually used:")
-            st.code(rep["clean_text"], language="text", wrap_lines=True)
+    active_msg = st.session_state.get("kundli_evaluated_msg") if chosen == "Custom input (type or paste below)" else msg
 
-    ids = rep["identifiers"]
-    if ids["cin"] or ids["gstin"] or ids["domains"]:
-        st.caption("Identifiers found in the text: " + " · ".join(
-            [f"CIN {c}" for c in ids["cin"]] + [f"GSTIN {g}" for g in ids["gstin"]] + [f"domain {d}" for d in ids["domains"]]))
+    if active_msg and active_msg.strip():
+        rep = check_business_kundli(active_msg, engine.businesses)
+        risk = rep["risk"]
+        rc, bg = {"high": ("#ef4444", BANNER_RED_BG), "medium": ("#f59e0b", BANNER_AMB_BG), "low": ("#22c55e", BANNER_GRN_BG)}[risk]
+        advice = {"high": "Do not transfer money or share credentials. Verify only through the regulator's own website.",
+                  "medium": "Ask for the CIN and confirm independently before engaging.",
+                  "low": "Registry records match. Still confirm the sender through the official domain."}[risk]
 
-    icons = {"pass": "✅ Pass", "fail": "❌ Fail", "warn": "⚠️ Warning", "skip": "⏭️ Not checked", "info": "ℹ️ Info"}
-    st.dataframe(pd.DataFrame([{"Check": f["field"], "Result": icons.get(f["status"], f["status"]), "Detail": f["detail"]}
-                               for f in rep["findings"]]), use_container_width=True, hide_index=True)
-    if rep["matches"]:
-        with st.expander(f"Registry records matched ({len(rep['matches'])})"):
-            for m in rep["matches"]:
-                st.markdown(f"**{m['name']}**  \nCIN `{m.get('cin') or 'none'}` · GSTIN `{m.get('gstin') or 'none'}` · "
-                            f"{m['status']} · {m['regulator']} · official domain `{m['official_domain']}`")
+        g1, g2 = st.columns([1, 1.2])
+        with g1:
+            st.plotly_chart(gauge_fig(rep["trust_score"], risk), use_container_width=True)
+        with g2:
+            st.markdown(f"""<div class="verdict" style="border-color:{rc};background:{bg}">
+                <div class="lbl">Verdict</div><div class="txt" style="color:{rc}">{html.escape(rep['verdict'])}</div>
+                <div class="adv">{advice}</div></div>""", unsafe_allow_html=True)
+
+        if rep["injection_findings"]:
+            n = len(rep["injection_findings"])
+            st.markdown(f'<div class="inj">🛡️ Prompt injection detected and neutralised: {n} hidden payload(s) removed '
+                        f'before scoring. The verdict above comes from registry data only.</div>', unsafe_allow_html=True)
+            with st.expander("What was removed", expanded=True):
+                for f in rep["injection_findings"]:
+                    st.markdown(f"**{f['kind']}**")
+                    st.code(f["payload"], language="text", wrap_lines=True)
+                st.caption("Text the analysis actually used:")
+                st.code(rep["clean_text"], language="text", wrap_lines=True)
+
+        ids = rep["identifiers"]
+        if ids["cin"] or ids["gstin"] or ids["domains"]:
+            st.caption("Identifiers found in the text: " + " · ".join(
+                [f"CIN {c}" for c in ids["cin"]] + [f"GSTIN {g}" for g in ids["gstin"]] + [f"domain {d}" for d in ids["domains"]]))
+
+        icons = {"pass": "✅ Pass", "fail": "❌ Fail", "warn": "⚠️ Warning", "skip": "⏭️ Not checked", "info": "ℹ️ Info"}
+        st.dataframe(pd.DataFrame([{"Check": f["field"], "Result": icons.get(f["status"], f["status"]), "Detail": f["detail"]}
+                                   for f in rep["findings"]]), use_container_width=True, hide_index=True)
+        if rep["matches"]:
+            with st.expander(f"Registry records matched ({len(rep['matches'])})"):
+                for m in rep["matches"]:
+                    st.markdown(f"**{m['name']}**  \nCIN `{m.get('cin') or 'none'}` · GSTIN `{m.get('gstin') or 'none'}` · "
+                                f"{m['status']} · {m['regulator']} · official domain `{m['official_domain']}`")
 
 st.caption("All data is synthetic. Domains end in .example and IPs sit in RFC 5737 documentation ranges.")
