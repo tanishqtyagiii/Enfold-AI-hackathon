@@ -1,6 +1,7 @@
 import json
 from collections import deque, defaultdict
 import networkx as nx
+from sklearn.feature_extraction.text import TfidfVectorizer
 
 WEIGHTS = {
     "SHARED_UPI_HANDLE": 0.95,
@@ -14,7 +15,7 @@ WEIGHTS = {
 
 class ScamGraphEngine:
     def __init__(self, world_path="data/world_data.json"):
-        with open(world_path, "r") as f:
+        with open(world_path, "r", encoding="utf-8") as f:
             raw = json.load(f)
         self.nodes = {n["id"]: n for n in raw["nodes"]}
         self.businesses = raw.get("businesses", [])
@@ -24,7 +25,6 @@ class ScamGraphEngine:
         for e in raw["edges"]:
             w = WEIGHTS.get(e["relation"], 0.1)
             if self.G.has_edge(e["source"], e["target"]):
-                # Combine independent signals: 1 - (1 - w1)(1 - w2)
                 old_w = self.G[e["source"]][e["target"]]["weight"]
                 new_w = round(1 - (1 - old_w) * (1 - w), 3)
                 self.G[e["source"]][e["target"]]["weight"] = new_w
@@ -39,15 +39,25 @@ class ScamGraphEngine:
     def pivot(self, seed_id, min_confidence=0.65):
         seed_id = seed_id.strip()
         if seed_id not in self.G:
-            # Case-insensitive fallback
-            matches = [nid for nid in self.G.nodes if nid.lower() == seed_id.lower()]
-            if not matches:
-                return {"error": f"Seed '{seed_id}' not found in synthetic world.", "results": [], "edges": []}
-            seed_id = matches[0]
+            exact = [nid for nid in self.G.nodes if nid.lower() == seed_id.lower()]
+            if exact:
+                seed_id = exact[0]
+            else:
+                partial = [nid for nid in self.G.nodes if seed_id.lower() in nid.lower()]
+                if partial:
+                    seed_id = sorted(partial)[0]
+                else:
+                    return {
+                        "error": f"Seed '{seed_id}' not found in synthetic world.",
+                        "results": [],
+                        "edges": [],
+                        "blocked_decoys": []
+                    }
 
         visited = {seed_id: {"confidence": 1.0, "reason": "Initial investigation seed", "hop": 0}}
         queue = deque([seed_id])
         sub_edges = []
+        blocked_decoys = []
 
         while queue:
             curr = queue.popleft()
@@ -55,12 +65,22 @@ class ScamGraphEngine:
             for nbr in self.G.neighbors(curr):
                 edge_data = self.G[curr][nbr]
                 w = edge_data["weight"]
+                top_reason = max(edge_data["reasons"], key=lambda x: x[2])
+
                 if w < min_confidence:
+                    blocked_decoys.append({
+                        "Indicator": nbr,
+                        "Type": self.nodes[nbr]["type"].upper(),
+                        "Weak Clue": top_reason[0],
+                        "Confidence": f"{int(w*100)}%",
+                        "Why Rejected": f"Below threshold ({int(w*100)}% < {int(min_confidence*100)}%): {top_reason[1]}"
+                    })
                     continue
+
                 path_conf = round(curr_conf * w, 3)
                 if path_conf < min_confidence:
                     continue
-                top_reason = max(edge_data["reasons"], key=lambda x: x[2])
+
                 sub_edges.append({
                     "source": curr,
                     "target": nbr,
@@ -89,7 +109,18 @@ class ScamGraphEngine:
                 "meta": node_obj.get("meta", {})
             })
         results.sort(key=lambda x: (x["hop"], -x["confidence"]))
-        return {"seed": seed_id, "results": results, "edges": sub_edges}
+
+        seen_blocked = {}
+        for b in blocked_decoys:
+            if b["Indicator"] not in visited and b["Indicator"] not in seen_blocked:
+                seen_blocked[b["Indicator"]] = b
+
+        return {
+            "seed": seed_id,
+            "results": results,
+            "edges": sub_edges,
+            "blocked_decoys": list(seen_blocked.values())
+        }
 
     def unmask_campaigns(self, min_confidence=0.65):
         strong_G = nx.Graph()
@@ -99,13 +130,12 @@ class ScamGraphEngine:
             if attr["weight"] >= min_confidence:
                 strong_G.add_edge(u, v, **attr)
 
-        campaigns = []
+        raw_clusters = []
         predicted_labels = {}
         camp_idx = 1
 
         for comp in nx.connected_components(strong_G):
             if len(comp) < 3:
-                # Ignore isolated single nodes / benign decoys
                 continue
             cid = f"DETECTED_CLUSTER_{camp_idx}"
             camp_idx += 1
@@ -113,14 +143,21 @@ class ScamGraphEngine:
             upis = [n for n in comp if self.nodes[n]["type"] == "upi"]
             ssls = [n for n in comp if self.nodes[n]["type"] == "ssl"]
             phones = [n for n in comp if self.nodes[n]["type"] == "phone"]
-            sample_title = self.nodes[domains[0]]["meta"].get("title", "Unknown Scam Operation") if domains else "Infrastructure Cluster"
+
+            corpus_docs = [
+                f"{self.nodes[d]['meta'].get('title', '')} {self.nodes[d]['meta'].get('sms_lure', '')}"
+                for d in domains
+            ]
+            combined_text = " ".join(corpus_docs) if corpus_docs else "infrastructure cluster"
+            sample_title = self.nodes[domains[0]]["meta"].get("title", "Unknown Operation") if domains else "Infrastructure Cluster"
 
             for n in comp:
                 predicted_labels[n] = cid
 
-            campaigns.append({
+            raw_clusters.append({
                 "cluster_id": cid,
                 "inferred_profile": sample_title,
+                "corpus_text": combined_text,
                 "total_indicators": len(comp),
                 "domains_count": len(domains),
                 "upis": upis,
@@ -128,11 +165,23 @@ class ScamGraphEngine:
                 "phones": phones,
                 "sample_domains": sorted(domains)[:5]
             })
-        return campaigns, predicted_labels
+
+        # TF-IDF ML Keyword Extraction across discovered clusters
+        if raw_clusters:
+            vec = TfidfVectorizer(stop_words="english", max_features=40)
+            tfidf_matrix = vec.fit_transform([c["corpus_text"] for c in raw_clusters])
+            feature_names = vec.get_feature_names_out()
+            for idx, c in enumerate(raw_clusters):
+                row = tfidf_matrix[idx].toarray().flatten()
+                top_indices = row.argsort()[-5:][::-1]
+                keywords = [feature_names[i] for i in top_indices if row[i] > 0]
+                c["tfidf_keywords"] = ", ".join(keywords) if keywords else "N/A"
+                del c["corpus_text"]
+
+        return raw_clusters, predicted_labels
 
     def evaluate_bcubed(self, predicted_labels, answer_key_path="data/answer_key.json"):
-        # Only called during evaluation step; never used during pivot/clustering
-        with open(answer_key_path, "r") as f:
+        with open(answer_key_path, "r", encoding="utf-8") as f:
             truth = json.load(f)
 
         items = [i for i in truth if i in predicted_labels]

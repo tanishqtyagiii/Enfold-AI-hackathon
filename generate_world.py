@@ -1,3 +1,6 @@
+import os
+os.makedirs("data", exist_ok=True)
+
 import json
 import random
 from datetime import datetime, timedelta
