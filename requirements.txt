@@ -1,0 +1,6 @@
+streamlit
+networkx
+pyvis
+fpdf2
+pandas
+scikit-learn
