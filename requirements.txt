@@ -1,7 +1,8 @@
-streamlit
-networkx
-pyvis
-fpdf2
-pandas
-scikit-learn
-plotly
+streamlit>=1.50
+networkx>=3.2
+pyvis==0.3.2
+fpdf2>=2.8
+pandas>=2.1
+scikit-learn>=1.3
+plotly>=5.20
+rapidfuzz>=3.0

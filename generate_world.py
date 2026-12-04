@@ -1,19 +1,21 @@
-import os
-os.makedirs("data", exist_ok=True)
-
 import json
+import os
 import random
 from datetime import datetime, timedelta
 
+os.makedirs("data", exist_ok=True)
 random.seed(42)
+
 
 def gen_ts(days_ago_max=60):
     dt = datetime(2026, 12, 4) - timedelta(days=random.randint(1, days_ago_max), hours=random.randint(0, 23))
     return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
+
 nodes = []
 edges = []
 answer_key = {}  # indicator_id -> campaign_id
+
 
 def add_node(node_id, ntype, label, meta=None, campaign=None):
     if not any(n["id"] == node_id for n in nodes):
@@ -27,6 +29,7 @@ def add_node(node_id, ntype, label, meta=None, campaign=None):
     if campaign:
         answer_key[node_id] = campaign
 
+
 def add_edge(src, dst, rel_type, evidence):
     edges.append({
         "source": src,
@@ -34,6 +37,7 @@ def add_edge(src, dst, rel_type, evidence):
         "relation": rel_type,
         "evidence": evidence
     })
+
 
 # 1. FOUR HIDDEN SCAM CAMPAIGNS (70+ indicators per campaign = ~300 nodes)
 campaigns = [
@@ -106,21 +110,21 @@ for camp in campaigns:
         prefix = random.choice(camp["prefixes"])
         dom = f"{prefix}-{i:02d}.example"
         add_node(dom, "domain", dom, {"title": camp["name"], "sms_lure": camp["lure"]}, cid)
-        
-        # Strong fingerprints (high confidence)
+
         upi = random.choice(camp["upis"])
         ssl = random.choice(camp["ssls"])
         trk = random.choice(camp["trackers"])
         phn = random.choice(camp["phones"])
         ip = random.choice(camp["ips"])
 
+        # Strong fingerprints (high confidence)
         add_edge(dom, upi, "SHARED_UPI_HANDLE", f"Payment form posts directly to {upi}")
         add_edge(dom, ssl, "SHARED_SSL_SERIAL", f"TLS handshake presents certificate {ssl}")
         if i % 2 == 0:
             add_edge(dom, trk, "SHARED_TRACKING_ID", f"Page source embeds analytics tag {trk}")
         if i % 3 == 0:
             add_edge(dom, phn, "SHARED_PHONE", f"Support button links to tel:{phn}")
-        
+
         # Weak fingerprints (low confidence)
         add_edge(dom, ip, "SHARED_HOSTING_IP", f"DNS A-record resolves to {ip}")
         add_edge(dom, camp["html_kit"], "SHARED_HTML_KIT", f"HTML form matches kit {camp['html_kit']}")
@@ -188,10 +192,10 @@ businesses = [
     {"name": "Bharat E-Governance Services Ltd", "cin": "U74140DL2014PLC800010", "gstin": "07AABCB8010J1Z6", "status": "Active", "regulator": "MeitY Empanelled", "official_domain": "bharat-egov.example", "notes": "Legitimate IT vendor."}
 ]
 
-with open("data/world_data.json", "w") as f:
+with open("data/world_data.json", "w", encoding="utf-8") as f:
     json.dump({"nodes": nodes, "edges": edges, "businesses": businesses}, f, indent=2)
 
-with open("data/answer_key.json", "w") as f:
+with open("data/answer_key.json", "w", encoding="utf-8") as f:
     json.dump(answer_key, f, indent=2)
 
 print(f"Generated {len(nodes)} nodes, {len(edges)} edges, {len(businesses)} businesses.")
